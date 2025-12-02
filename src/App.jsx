@@ -135,12 +135,21 @@ export default function N8nDashboard() {
   const [newLead, setNewLead] = useState({ name: '', email: '', company: '' });
   const [showModal, setShowModal] = useState(false);
 
-  // CONFIGURACIÓN (URLs de n8n)
-  const [config, setConfig] = useState({
-    statsUrl: '',   // GET
-    leadsUrl: '',   // POST (Create)
-    updateUrl: ''   // POST (Update Status) - NUEVO
+  // CONFIGURACIÓN (URLs de n8n) CON PERSISTENCIA LOCAL
+  const [config, setConfig] = useState(() => {
+    // Intentamos leer del localStorage al iniciar
+    const saved = localStorage.getItem('n8n_config_v1');
+    return saved ? JSON.parse(saved) : {
+      statsUrl: '',   // GET
+      leadsUrl: '',   // POST (Create)
+      updateUrl: ''   // POST (Update Status)
+    };
   });
+
+  // Guardamos en localStorage cada vez que cambia la config
+  useEffect(() => {
+    localStorage.setItem('n8n_config_v1', JSON.stringify(config));
+  }, [config]);
 
   // IA STATES
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -165,12 +174,9 @@ export default function N8nDashboard() {
       const data = await response.json();
       
       const chartData = Array.isArray(data) ? data : (data.datos_grafico || []);
-      const leadsData = data.leads_data || []; // Si decidimos enviar los leads en el mismo endpoint
+      // Si el GET devuelve leads, podrías actualizar setLeads aquí también
 
       if (chartData.length > 0) setMetrics(chartData);
-      
-      // Nota: Idealmente el endpoint GET debería devolver también la lista de leads actualizada
-      // Por ahora, mantenemos los leads locales o mock si no vienen del GET.
 
     } catch (error) {
       console.error("Error fetching n8n data:", error);
@@ -185,7 +191,7 @@ export default function N8nDashboard() {
     setLoading(true);
 
     if (!config.leadsUrl) {
-      setTimeout(() => { setLoading(false); setShowModal(false); alert("Modo demo"); }, 500);
+      setTimeout(() => { setLoading(false); setShowModal(false); alert("Modo demo - Configura URL POST"); }, 500);
       return;
     }
 
@@ -210,7 +216,7 @@ export default function N8nDashboard() {
     }
   };
 
-  // 3. ACTUALIZAR ESTADO (POST - UPDATE) - NUEVA FUNCIÓN
+  // 3. ACTUALIZAR ESTADO (POST - UPDATE)
   const updateLeadStatus = async (leadEmail, newStatus) => {
     if (!config.updateUrl) {
       alert("Configura la URL de 'Actualizar Estado' en la pestaña Configuración.");
